@@ -139,3 +139,10 @@ dist
 # Desktop packaging documentation (Markdown files are otherwise ignored)
 !desktop/README.md
 .solomd/
+
+# Desktop build outputs
+desktop/.work/
+desktop/.build.lock
+desktop/release/
+desktop/app/
+.env.docker
