@@ -1,0 +1,15 @@
+# 后端：Express + Supabase + node-cron（render-backend）
+# 仅监听容器内 3000，由 web(nginx) 反代 /api/v1 -> /api
+FROM node:24-alpine
+
+WORKDIR /app
+# render-backend 依赖为纯 JS，无需原生编译；无锁文件故用 npm install
+COPY render-backend/package.json ./render-backend/
+RUN cd render-backend && npm install --omit=dev --no-audit --no-fund
+
+COPY render-backend/ ./render-backend/
+
+# Supabase 和 API 密钥仅从运行环境注入
+ENV NODE_ENV=production
+EXPOSE 3000
+CMD ["node", "render-backend/server.js"]
