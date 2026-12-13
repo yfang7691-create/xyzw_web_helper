@@ -132,6 +132,7 @@ if (!app.requestSingleInstanceLock()) {
       service = await startServer({
         root: path.join(__dirname, "web"),
         proxies: require("./proxies.cjs"),
+        gameHandler: (await import("./game-worker.mjs")).handleGameResource,
         log,
       });
       log("Loopback service started on port 47831");

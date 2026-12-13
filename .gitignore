@@ -148,3 +148,4 @@ desktop/app/
 .env.docker
 desktop/web/
 desktop/proxies.cjs
+desktop/game-worker.mjs

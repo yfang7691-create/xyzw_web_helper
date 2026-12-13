@@ -6,12 +6,12 @@ const path = require("node:path");
 const http = require("node:http");
 const { startServer, proxyOptions } = require("../server.cjs");
 
-async function fixture(t) {
+async function fixture(t, gameHandler) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "xyzw-server-"));
   await fs.writeFile(path.join(root, "index.html"), "<html>APP</html>");
   await fs.mkdir(path.join(root, "assets"));
   await fs.writeFile(path.join(root, "assets/main.js"), "console.log('ok')");
-  const service = await startServer({ root, port: 0 });
+  const service = await startServer({ root, port: 0, gameHandler });
   t.after(async () => {
     await service.close();
     await fs.rm(root, { recursive: true, force: true });
@@ -167,4 +167,22 @@ test("proxy streams POST body and forwards status, without opening cross-origin 
       host: "fixed.invalid",
     },
   ]);
+});
+
+test("game proxy uses the web allowlist and strips local credentials", async (t) => {
+  const { handleGameResource } = await import("../../worker.js");
+  const s = await fixture(t, (req) =>
+    handleGameResource(req, async (target, options) => {
+      assert.equal(target.hostname, "xxz-xyzw-res.hortorgames.com");
+      assert.equal(options.headers.has("authorization"), false);
+      assert.equal(options.headers.has("cookie"), false);
+      return new Response("asset");
+    }),
+  );
+  const url = s.origin + "/api/link-games/";
+  const result = await fetch(url + "assets/file.js", {
+    headers: { Authorization: "fake", Cookie: "local=1" },
+  });
+  assert.equal(await result.text(), "asset");
+  assert.equal((await fetch(url + "scripts/file.js")).status, 400);
 });

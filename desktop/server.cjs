@@ -3,7 +3,7 @@ const fsp = require("node:fs/promises");
 const http = require("node:http");
 const https = require("node:https");
 const path = require("node:path");
-const { pipeline } = require("node:stream");
+const { pipeline, Readable } = require("node:stream");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -74,6 +74,7 @@ function proxyOptions(url, requestHeaders, proxies) {
 async function startServer({
   root,
   proxies = [],
+  gameHandler,
   port = 47831,
   log = () => {},
 }) {
@@ -101,6 +102,21 @@ async function startServer({
         decoded.split("/").includes("..")
       )
         return send(res, 403, "Forbidden");
+      if (gameHandler && rawPath.startsWith("/api/link-games/")) {
+        const controller = new AbortController();
+        res.on("close", () => controller.abort());
+        const request = new Request(origin + req.url, {
+          method: req.method,
+          headers: req.headers,
+          signal: controller.signal,
+          ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
+        });
+        const result = await gameHandler(request);
+        res.writeHead(result.status, Object.fromEntries(result.headers));
+        if (result.body) pipeline(Readable.fromWeb(result.body), res, () => {});
+        else res.end();
+        return;
+      }
       if (decoded.startsWith("/api/")) {
         const options = proxyOptions(req.url, req.headers, proxies);
         if (!options) return send(res, 404, "Unknown API route");

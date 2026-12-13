@@ -114,6 +114,10 @@ try {
   const web = path.join(desktop, "web");
   await fs.rm(web, { recursive: true, force: true });
   await fs.cp(path.join(work, "dist"), web, { recursive: true });
+  await fs.copyFile(
+    path.join(work, "worker.js"),
+    path.join(desktop, "game-worker.mjs"),
+  );
   await fs.rm(path.join(web, "_worker.js"), { force: true });
   await fs.writeFile(
     path.join(desktop, "proxies.cjs"),
