@@ -653,3 +653,10 @@ onBeforeUnmount(() => {
   color: #fca5a5;
 }
 </style>
+
+<route lang="json">
+{
+  "name": "/TokenImport/singlebin",
+  "path": "/TokenImport/singlebin"
+}
+</route>

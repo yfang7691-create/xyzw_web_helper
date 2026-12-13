@@ -131,8 +131,11 @@ export function createTasksApex(deps) {
       tokenStatus.value[tokenId] = "running";
       const token = tokens.value.find((t) => t.id === tokenId);
 
+      let ownsSlot = false;
       try {
-        await ensureConnection(tokenId);
+        await ensureConnection(tokenId, 2, (owned) => {
+          ownsSlot = owned;
+        });
 
         addLog({
           time: new Date().toLocaleTimeString(),
@@ -340,8 +343,13 @@ export function createTasksApex(deps) {
           type: "error",
         });
       } finally {
-        tokenStore.closeWebSocketConnection(tokenId);
-        releaseConnectionSlot();
+        if (ownsSlot) {
+          try {
+            tokenStore.closeWebSocketConnection(tokenId);
+          } finally {
+            releaseConnectionSlot();
+          }
+        }
         addLog({
           time: new Date().toLocaleTimeString(),
           message: `${token.name} 连接已关闭  (队列: ${connectionQueue.active}/${batchSettings.maxActive})`,
@@ -394,8 +402,11 @@ export function createTasksApex(deps) {
           type,
         });
 
+      let ownsSlot = false;
       try {
-        await ensureConnection(tokenId);
+        await ensureConnection(tokenId, 2, (owned) => {
+          ownsSlot = owned;
+        });
 
         // 1) 已领取状态 + 进度（resetTime.day 也用于时间校准）
         const roleResp = await sendApex(ApexAction.READ, (queuedMs) =>
@@ -490,8 +501,13 @@ export function createTasksApex(deps) {
           type: "error",
         });
       } finally {
-        tokenStore.closeWebSocketConnection(tokenId);
-        releaseConnectionSlot();
+        if (ownsSlot) {
+          try {
+            tokenStore.closeWebSocketConnection(tokenId);
+          } finally {
+            releaseConnectionSlot();
+          }
+        }
         addLog({
           time: new Date().toLocaleTimeString(),
           message: `${token.name} 连接已关闭  (队列: ${connectionQueue.active}/${batchSettings.maxActive})`,
@@ -546,8 +562,11 @@ export function createTasksApex(deps) {
           type,
         });
 
+      let ownsSlot = false;
       try {
-        await ensureConnection(tokenId);
+        await ensureConnection(tokenId, 2, (owned) => {
+          ownsSlot = owned;
+        });
 
         const roleResp = await sendApex(
           ApexAction.READ,
@@ -649,8 +668,13 @@ export function createTasksApex(deps) {
           });
         }
       } finally {
-        tokenStore.closeWebSocketConnection(tokenId);
-        releaseConnectionSlot();
+        if (ownsSlot) {
+          try {
+            tokenStore.closeWebSocketConnection(tokenId);
+          } finally {
+            releaseConnectionSlot();
+          }
+        }
         addLog({
           time: new Date().toLocaleTimeString(),
           message: `${token.name} 连接已关闭  (队列: ${connectionQueue.active}/${batchSettings.maxActive})`,

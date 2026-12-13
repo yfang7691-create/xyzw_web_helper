@@ -1,9 +1,9 @@
 import { createRouter, createWebHistory } from "vue-router";
-import * as autoRoutes from "vue-router/auto-routes";
+import { routes as autoRoutes } from "vue-router/auto-routes";
 import { useTokenStore } from "@/stores/tokenStore";
 import { isNowInLegionWarTime } from "@/utils/clubBattleUtils";
 
-const generatedRoutes = (autoRoutes.routes ?? []).filter(
+const generatedRoutes = autoRoutes.filter(
   (route) => route.path.toLowerCase() !== "/link-games",
 );
 
@@ -197,9 +197,6 @@ const router = createRouter({
     }
   },
 });
-
-// 热更新路由
-autoRoutes.handleHotUpdate?.(router);
 
 // 导航守卫
 router.beforeEach((to, from, next) => {

@@ -124,11 +124,13 @@ function fetchMock({ version = "test-config", configResults = [] } = {}) {
       return {
         ok: true,
         json: async () => ({
-          version: typeof version === "function" ? version(versionReads) : version,
+          version:
+            typeof version === "function" ? version(versionReads) : version,
         }),
       };
     }
-    const result = configResults[Math.min(configReads, configResults.length - 1)];
+    const result =
+      configResults[Math.min(configReads, configResults.length - 1)];
     configReads++;
     if (typeof result === "function") return result(configReads);
     if (result) return result;
@@ -218,4 +220,38 @@ test("an evicted failed config request cannot remove a newer cached request for 
   const third = await loadDailyTaskConfig({}, "a", fetchConfig);
   assert.equal(third, second);
   assert.equal(configReadsA, 1);
+});
+
+test("a retired config triggers one new CDN version read and a bounded retry", async () => {
+  const mock = fetchMock({
+    version: (n) => `rollout-${n}`,
+    configResults: [
+      { ok: false, status: 404 },
+      { ok: true, json: async () => officialConfig() },
+    ],
+  });
+  const config = await loadDailyTaskConfig({}, "a", mock.fetchConfig);
+  assert.deepEqual(config, validateDailyTaskConfig(officialConfig()));
+  assert.deepEqual(mock.reads(), { versionReads: 2, configReads: 2 });
+});
+
+test("unchanged, repeated and non-404 failures stop without looping", async () => {
+  for (const [status, change, expected] of [
+    [404, false, 1],
+    [404, true, 2],
+    [503, true, 1],
+  ]) {
+    const mock = fetchMock({
+      version: (n) => `failed-${status}-${change ? n : 0}`,
+      configResults: [{ ok: false, status }],
+    });
+    await assert.rejects(
+      loadDailyTaskConfig({}, "a", mock.fetchConfig),
+      /配置读取失败/,
+    );
+    assert.deepEqual(mock.reads(), {
+      versionReads: status === 404 ? 2 : 1,
+      configReads: expected,
+    });
+  }
 });

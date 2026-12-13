@@ -169,7 +169,23 @@ export async function loadDailyTaskConfig(
   tokenId,
   fetchConfig = globalThis.fetch,
 ) {
+  const version = await readConfigVersion(fetchConfig);
+  try {
+    return await readTaskConfig(version, fetchConfig);
+  } catch (error) {
+    // A CDN rollout can retire a version between the two requests.
+    if (!(error instanceof MissingConfigError)) throw error;
+    const current = await readConfigVersion(fetchConfig);
+    if (current === version) throw error;
+    return readTaskConfig(current, fetchConfig);
+  }
+}
+
+class MissingConfigError extends Error {}
+
+async function readConfigVersion(fetchConfig) {
   const verResp = await fetchConfig(`${CDN_BASE}/data/version.json`, {
+    cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
   if (!verResp.ok) throw new Error("官方任务版本信息读取失败");
@@ -177,12 +193,18 @@ export async function loadDailyTaskConfig(
   const version = verJson?.version;
   if (typeof version !== "string" || !/^[\w-]+$/.test(version))
     throw new Error("CDN 未提供有效的任务配置版本");
+  return version;
+}
+
+function readTaskConfig(version, fetchConfig) {
   if (!configsByVersion.has(version)) {
     const loading = (async () => {
       const response = await fetchConfig(
         `${CDN_BASE}/data/${version}/config.json`,
         { signal: AbortSignal.timeout(30000) },
       );
+      if (response.status === 404)
+        throw new MissingConfigError("官方任务配置读取失败");
       if (!response.ok) throw new Error("官方任务配置读取失败");
       const config = await response.json();
       return validateDailyTaskConfig(config);

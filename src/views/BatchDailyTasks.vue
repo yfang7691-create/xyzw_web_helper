@@ -3092,6 +3092,7 @@
 <script setup>
 import { Settings } from "@vicons/ionicons5";
 
+import { useNow } from "@vueuse/core";
 import { useMessage } from "naive-ui";
 // Import required dependencies
 import {
@@ -3281,8 +3282,9 @@ const isWeirdTowerActivityOpen = computed(() => {
  * lockTime 是竞猜锁盘时间（68400s = 19:00），助威实际截止是开赛前 5 分钟（19:55）。
  * 2026-11 的决赛是 11/29（当月第 5 个周日），旧规则只认 11/22，导致按钮点不了。
  */
+const scheduleClock = useNow({ interval: 1000 });
 const warGuessSchedule = computed(() => {
-  const now = new Date();
+  const now = scheduleClock.value;
   const pad = (n) => String(n).padStart(2, "0");
   const today = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
   return (
@@ -3307,7 +3309,7 @@ const warGuessCloseSeconds = (schedule) => {
 const isWarGuessActivityOpen = computed(() => {
   const schedule = warGuessSchedule.value;
   if (!schedule) return false;
-  const now = new Date();
+  const now = scheduleClock.value;
   const seconds =
     now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   return seconds < warGuessCloseSeconds(schedule);
@@ -3322,7 +3324,7 @@ const warGuessActivityTip = computed(() => {
     const mm = String(Math.floor((close % 3600) / 60)).padStart(2, "0");
     return `月赛助威已截止（${schedule.endDate} ${hh}:${mm}）`;
   }
-  const now = new Date();
+  const now = scheduleClock.value;
   const pad = (n) => String(n).padStart(2, "0");
   const today = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
   const next = Object.values(apexScheduleMap)

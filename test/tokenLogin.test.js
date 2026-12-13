@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { prepareBinToken, saveBinToken } from "../src/utils/binTokenImport.js";
 import {
   getAuthUserData,
@@ -178,7 +178,7 @@ test("failed BIN persistence leaves the token list unchanged for retry", async (
   assert.equal(tokens.length, 1);
 });
 
-async function createStore() {
+async function createStore(running = false) {
   const timers = new Map();
   const storage = new Map();
   let nextTimer = 0;
@@ -202,7 +202,7 @@ async function createStore() {
     {
       "@vueuse/core": { useLocalStorage: (_key, value) => ref(value) },
       pinia: { defineStore: (_name, setup) => setup },
-      vue: { computed, ref },
+      vue: { computed, ref, watch },
       "@/hooks/useIndexedDB": {
         default: () => ({ getArrayBuffer: async () => null }),
       },
@@ -215,6 +215,10 @@ async function createStore() {
       },
       "@/utils/randomSeed": { generateRandomSeed: () => 1 },
       "@/utils/token": { setAuthUserRateLimiterCallback() {} },
+      "@/utils/gameReservations": {
+        gameReservations: ref({}),
+        isGameTokenRunning: () => running,
+      },
       "@/utils/tokenLogin": { getTokenErrorMessage },
       "@/utils/wechatForceLogout": {},
       "@/utils/xyzwWebSocket": { XyzwWebSocketClient: Client },
@@ -346,4 +350,11 @@ test("gameplay errors after login do not mark valid credentials as expired", asy
   client.receive({ cmd: "task_claimresp", code: 700010, error: "任务未完成" });
   assert.equal(store.wsConnections.value[token.id].authenticated, true);
   assert.equal(store.wsConnections.value[token.id].lastError, null);
+});
+
+test("a running game prevents a second login and starts no timeout", async () => {
+  const { store, token, timers } = await createStore(true);
+  assert.equal(await store.createWebSocketConnection(token.id, token.token), null);
+  assert.equal(timers.size, 0);
+  assert.equal(store.wsConnections.value[token.id], undefined);
 });

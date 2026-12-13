@@ -1512,6 +1512,7 @@ export function createTasksTower(deps) {
       tokenStatus.value[tokenId] = "running";
       const token = tokens.value.find((t) => t.id === tokenId);
 
+      let ownsSlot = false;
       try {
         addLog({
           time: new Date().toLocaleTimeString(),
@@ -1519,7 +1520,9 @@ export function createTasksTower(deps) {
           type: "info",
         });
 
-        await ensureConnection(tokenId);
+        await ensureConnection(tokenId, 2, (owned) => {
+          ownsSlot = owned;
+        });
 
         // ---- Step 1: claim free merge-box items (best-effort) ----
         try {
@@ -1856,8 +1859,13 @@ export function createTasksTower(deps) {
           type: "error",
         });
       } finally {
-        tokenStore.closeWebSocketConnection(tokenId);
-        releaseConnectionSlot();
+        if (ownsSlot) {
+          try {
+            tokenStore.closeWebSocketConnection(tokenId);
+          } finally {
+            releaseConnectionSlot();
+          }
+        }
         addLog({
           time: new Date().toLocaleTimeString(),
           message: `${token.name} 断开连接`,
